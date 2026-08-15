@@ -135,6 +135,12 @@ methodology (see `correlation/toxic_combinations.py`, weights are
 intentionally transparent and meant to be argued with) and the MITRE
 technique mapping.
 
+## Author
+
+**Lokesh Sivaprakash**
+
+Built as an open-source project to tackle a real industry problem: the gap between "we run a vulnerability scanner" and "we know which findings are actually reachable and dangerous." Feedback, issues, and PRs are welcome.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
