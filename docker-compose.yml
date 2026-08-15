@@ -1,0 +1,17 @@
+version: "3.8"
+services:
+  db:
+    image: postgres:16
+    container_name: riskweave-db
+    environment:
+      POSTGRES_DB: riskweave
+      POSTGRES_USER: riskweave
+      POSTGRES_PASSWORD: riskweave
+    ports:
+      - "5432:5432"
+    volumes:
+      - riskweave_data:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/schema.sql
+
+volumes:
+  riskweave_data:

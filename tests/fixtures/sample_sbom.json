@@ -1,0 +1,8 @@
+{
+  "artifacts": [
+    {"name": "lodash", "version": "4.17.11", "type": "npm"},
+    {"name": "express", "version": "4.17.1", "type": "npm"},
+    {"name": "openssl", "version": "1.1.1w", "type": "apk"}
+  ],
+  "source": {"type": "image", "target": {"userInput": "testimage:1.0"}}
+}

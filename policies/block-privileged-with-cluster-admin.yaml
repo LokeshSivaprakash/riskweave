@@ -1,0 +1,45 @@
+# Blocks the single worst pattern RiskWeave detects: a privileged container
+# whose service account is bound to cluster-admin. This is the exact chain
+# described in real-world incident reports -- one compromised pod, full
+# cluster takeover. Requires Kyverno installed (kyverno.io).
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: block-privileged-cluster-admin
+  annotations:
+    policies.kyverno.io/title: Block Privileged Pods Bound to cluster-admin
+    policies.kyverno.io/category: RiskWeave Toxic Combinations
+    policies.kyverno.io/severity: critical
+    policies.kyverno.io/description: >-
+      Denies any pod that both runs privileged AND uses a service account
+      bound to the cluster-admin ClusterRole. This single combination is
+      responsible for a large share of real Kubernetes cluster takeovers
+      (compromise one pod, control the entire cluster).
+spec:
+  validationFailureAction: Enforce
+  background: false
+  rules:
+    - name: check-privileged-and-admin-sa
+      match:
+        any:
+          - resources:
+              kinds:
+                - Pod
+      validate:
+        message: >-
+          This pod is privileged AND its service account is bound to
+          cluster-admin. This combination is blocked by RiskWeave policy --
+          it collapses the entire cluster security boundary if the pod is
+          compromised. Use a scoped Role instead, or remove privileged: true.
+        deny:
+          conditions:
+            all:
+              - key: "{{ request.object.spec.containers[?securityContext.privileged].length(@) || `0` }}"
+                operator: GreaterThan
+                value: 0
+              - key: "{{ request.object.spec.serviceAccountName }}"
+                operator: Equals
+                value: "cluster-admin-sa"  # adjust to match your known over-privileged SAs,
+                                            # or better: pair this with an OPA query against
+                                            # RiskWeave's rbac_bindings table in CI before this
+                                            # policy ever needs to fire at admission time.

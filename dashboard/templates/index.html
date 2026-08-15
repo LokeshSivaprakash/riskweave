@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>RiskWeave Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <h1>RiskWeave</h1>
+        <p class="tagline">Kubernetes + supply chain risk correlation</p>
+    </header>
+
+    <section class="stats">
+        <div class="stat-card">
+            <span class="stat-number">{{ stats.workloads }}</span>
+            <span class="stat-label">Workloads scanned</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-number">{{ stats.high_severity_vulns }}</span>
+            <span class="stat-label">Critical/high CVEs</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-number">{{ stats.at_risk_workloads }}</span>
+            <span class="stat-label">Workloads at risk</span>
+        </div>
+        <div class="stat-card critical">
+            <span class="stat-number">{{ stats.critical_workloads }}</span>
+            <span class="stat-label">Critical (score ≥ 8.0)</span>
+        </div>
+    </section>
+
+    <section class="filters">
+        <form method="get">
+            <label>
+                Min score
+                <input type="number" name="min_score" value="{{ min_score }}" min="0" max="10" step="0.5">
+            </label>
+            <label class="checkbox">
+                <input type="checkbox" name="show_resolved" value="1" {% if show_resolved %}checked{% endif %}>
+                Show resolved
+            </label>
+            <button type="submit">Filter</button>
+        </form>
+    </section>
+
+    <section class="findings">
+        {% if workloads|length == 0 %}
+            <p class="empty">No workloads match this filter. Run <code>riskweave correlate</code> to generate findings.</p>
+        {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Score</th>
+                    <th>Workload</th>
+                    <th>CVEs</th>
+                    <th>Top technique</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for w in workloads %}
+                <tr class="{{ 'critical' if w.top_score >= 8 else ('warn' if w.top_score >= 5 else '') }}">
+                    <td class="score">{{ "%.1f"|format(w.top_score) }}</td>
+                    <td>
+                        <a class="workload-link" href="{{ url_for('workload_detail', workload_id=w.workload_id) }}">
+                            <strong>{{ w.namespace }}/{{ w.workload_name }}</strong>
+                        </a>
+                        <div class="badges">
+                            {% if w.is_privileged %}<span class="badge">privileged</span>{% endif %}
+                            {% if w.publicly_exposed %}<span class="badge">exposed</span>{% endif %}
+                            {% if w.runs_as_root %}<span class="badge">root</span>{% endif %}
+                        </div>
+                    </td>
+                    <td class="cve-counts">
+                        {% if w.critical_count %}<span class="count-crit">{{ w.critical_count }} critical</span>{% endif %}
+                        {% if w.high_count %}<span class="count-high">{{ w.high_count }} high</span>{% endif %}
+                        <span class="count-total">{{ w.finding_count }} total</span>
+                    </td>
+                    <td>{{ w.top_technique or "-" }}</td>
+                    <td>
+                        <a class="detail-btn" href="{{ url_for('workload_detail', workload_id=w.workload_id) }}">View →</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </section>
+</body>
+</html>

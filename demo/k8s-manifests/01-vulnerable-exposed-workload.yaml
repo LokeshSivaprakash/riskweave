@@ -1,0 +1,52 @@
+# DELIBERATE ANTI-PATTERN -- do not copy this into a real cluster.
+#
+# This is the demo's "smoking gun" workload. It combines every ingredient
+# of a real toxic combination in one place:
+#   1. A known-vulnerable image (OWASP Juice Shop, intentionally vulnerable
+#      by design -- it exists specifically for security training/testing,
+#      see https://owasp.org/www-project-juice-shop/)
+#   2. privileged: true (no legitimate reason for this app to need it)
+#   3. Bound to the cluster-admin service account from 00-overprivileged-rbac.yaml
+#   4. Exposed publicly via NodePort
+#
+# RiskWeave should score this as the highest-priority finding in the demo.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: checkout-service
+  namespace: default
+  labels:
+    app: checkout-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: checkout-service
+  template:
+    metadata:
+      labels:
+        app: checkout-service
+    spec:
+      serviceAccountName: checkout-service-sa
+      containers:
+        - name: checkout-service
+          image: bkimminich/juice-shop:v17.1.0
+          ports:
+            - containerPort: 3000
+          securityContext:
+            privileged: true
+            runAsNonRoot: false
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: checkout-service
+  namespace: default
+spec:
+  type: NodePort
+  selector:
+    app: checkout-service
+  ports:
+    - port: 3000
+      targetPort: 3000
+      nodePort: 30080

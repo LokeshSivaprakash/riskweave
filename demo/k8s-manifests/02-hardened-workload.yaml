@@ -1,0 +1,74 @@
+# For contrast. Same base concern (this image will also have some CVEs --
+# almost every real image does) but scoped permissions, no public exposure,
+# no privileged mode. RiskWeave should score this much lower than
+# checkout-service, even though both have vulnerable dependencies --
+# proving the point that context, not raw CVE count, drives priority.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: internal-worker-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: internal-worker-role
+  namespace: default
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: internal-worker-binding
+  namespace: default
+subjects:
+  - kind: ServiceAccount
+    name: internal-worker-sa
+    namespace: default
+roleRef:
+  kind: Role
+  name: internal-worker-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: internal-worker
+  namespace: default
+  labels:
+    app: internal-worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: internal-worker
+  template:
+    metadata:
+      labels:
+        app: internal-worker
+    spec:
+      serviceAccountName: internal-worker-sa
+      containers:
+        - name: internal-worker
+          image: nginx:1.25.3
+          securityContext:
+            privileged: false
+            runAsNonRoot: true
+            runAsUser: 101
+---
+# ClusterIP only -- deliberately not exposed outside the cluster
+apiVersion: v1
+kind: Service
+metadata:
+  name: internal-worker
+  namespace: default
+spec:
+  type: ClusterIP
+  selector:
+    app: internal-worker
+  ports:
+    - port: 80
+      targetPort: 80

@@ -1,0 +1,78 @@
+name: RiskWeave Scan
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - 'k8s/**'
+      - 'requirements.txt'
+      - 'package.json'
+
+jobs:
+  scan-and-correlate:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: riskweave
+          POSTGRES_USER: riskweave
+          POSTGRES_PASSWORD: riskweave
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Syft and Grype
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/main/install.sh | sh -s -- -b /usr/local/bin
+          curl -sSfL https://raw.githubusercontent.com/anchore/grype/main/install.sh | sh -s -- -b /usr/local/bin
+
+      - name: Build image under test
+        run: docker build -t riskweave/pr-scan:${{ github.sha }} .
+
+      - name: Generate SBOM
+        run: syft riskweave/pr-scan:${{ github.sha }} -o syft-json > sbom.json
+
+      - name: Scan for vulnerabilities
+        run: grype riskweave/pr-scan:${{ github.sha }} -o json > vulns.json
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install RiskWeave dependencies
+        run: pip install -r requirements.txt
+
+      - name: Apply schema
+        run: psql "postgresql://riskweave:riskweave@localhost:5432/riskweave" -f schema.sql
+
+      - name: Load SBOM and vulnerabilities
+        env:
+          RISKWEAVE_DB_DSN: "dbname=riskweave user=riskweave password=riskweave host=localhost port=5432"
+        run: |
+          python ingestion/parse_sbom.py --image riskweave/pr-scan:${{ github.sha }} --sbom-file sbom.json
+          python ingestion/parse_vulns.py --image riskweave/pr-scan:${{ github.sha }} --vuln-file vulns.json
+
+      - name: Run correlation and fail on critical toxic combinations
+        env:
+          RISKWEAVE_DB_DSN: "dbname=riskweave user=riskweave password=riskweave host=localhost port=5432"
+        run: |
+          python correlation/toxic_combinations.py
+          # Fail the build if any correlated finding scores 8.5+
+          python -c "
+          from ingestion.db import get_connection
+          conn = get_connection()
+          cur = conn.cursor()
+          cur.execute('SELECT COUNT(*) as n FROM toxic_combinations WHERE risk_score >= 8.5 AND resolved = FALSE')
+          n = cur.fetchone()['n']
+          print(f'{n} critical toxic combinations found')
+          exit(1 if n > 0 else 0)
+          "

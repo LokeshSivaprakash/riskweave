@@ -1,0 +1,27 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2021-23337", "severity": "High",
+        "cvss": [{"metrics": {"baseScore": 7.2}}],
+        "fix": {"versions": ["4.17.21"]}
+      },
+      "artifact": {"name": "lodash", "version": "4.17.11"}
+    },
+    {
+      "vulnerability": {
+        "id": "CVE-2024-6119", "severity": "Critical",
+        "cvss": [{"metrics": {"baseScore": 9.1}}],
+        "fix": {"versions": ["1.1.1x"]}
+      },
+      "artifact": {"name": "openssl", "version": "1.1.1w"}
+    },
+    {
+      "vulnerability": {
+        "id": "CVE-9999-0000", "severity": "Low",
+        "cvss": [], "fix": {"versions": []}
+      },
+      "artifact": {"name": "orphan-package", "version": "1.0.0"}
+    }
+  ]
+}

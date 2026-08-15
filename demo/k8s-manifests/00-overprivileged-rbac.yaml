@@ -1,0 +1,25 @@
+# DELIBERATE ANTI-PATTERN -- do not copy this into a real cluster.
+#
+# This recreates the single most common real-world Kubernetes breach
+# pattern: a workload's service account bound directly to cluster-admin.
+# Teams do this out of convenience ("it kept failing on permissions, just
+# give it admin") and forget to walk it back. RiskWeave should flag any
+# workload using this service account as maximum severity.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: checkout-service-sa
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: checkout-service-cluster-admin-binding
+subjects:
+  - kind: ServiceAccount
+    name: checkout-service-sa
+    namespace: default
+roleRef:
+  kind: ClusterRole
+  name: cluster-admin
+  apiGroup: rbac.authorization.k8s.io

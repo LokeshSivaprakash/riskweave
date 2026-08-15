@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ workload.namespace }}/{{ workload.workload_name }} — RiskWeave</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header>
+        <a class="back-link" href="{{ url_for('index') }}">← All workloads</a>
+        <h1>{{ workload.namespace }}/{{ workload.workload_name }}</h1>
+        <div class="badges detail-badges">
+            {% if workload.is_privileged %}<span class="badge">privileged</span>{% endif %}
+            {% if workload.publicly_exposed %}<span class="badge">exposed</span>{% endif %}
+            {% if workload.runs_as_root %}<span class="badge">runs as root</span>{% endif %}
+            {% if workload.host_network %}<span class="badge">host network</span>{% endif %}
+        </div>
+    </header>
+
+    <section class="context-panel">
+        <div class="context-item">
+            <span class="context-label">Service account</span>
+            <span class="context-value">{{ workload.service_account_name or "default" }}</span>
+        </div>
+        <div class="context-item">
+            <span class="context-label">Kind</span>
+            <span class="context-value">{{ workload.workload_kind or "-" }}</span>
+        </div>
+        <div class="context-item">
+            <span class="context-label">Findings</span>
+            <span class="context-value">{{ findings|length }}</span>
+        </div>
+        <button class="resolve-all-btn" data-id="{{ workload.id }}">Mark all resolved</button>
+    </section>
+
+    <section class="findings">
+        {% if findings|length == 0 %}
+            <p class="empty">No findings recorded for this workload.</p>
+        {% else %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Score</th>
+                    <th>CVE</th>
+                    <th>Severity</th>
+                    <th>Package</th>
+                    <th>Fixed in</th>
+                    <th>Technique</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for f in findings %}
+                <tr class="{{ 'resolved' if f.resolved else '' }} {{ 'critical' if f.risk_score >= 8 else ('warn' if f.risk_score >= 5 else '') }}">
+                    <td class="score">{{ "%.1f"|format(f.risk_score) }}</td>
+                    <td>{{ f.cve_id or "-" }}</td>
+                    <td>
+                        {% if f.severity %}
+                        <span class="sev sev-{{ f.severity }}">{{ f.severity }}</span>
+                        {% else %}-{% endif %}
+                    </td>
+                    <td class="pkg">{{ f.package_name or "-" }}{% if f.package_version %}<span class="pkg-ver">@{{ f.package_version }}</span>{% endif %}</td>
+                    <td>{{ f.fixed_version or "—" }}</td>
+                    <td class="technique">{{ f.mitre_technique or "-" }}</td>
+                    <td>
+                        {% if not f.resolved %}
+                        <button class="resolve-btn" data-id="{{ f.id }}">Resolve</button>
+                        {% else %}
+                        <span class="resolved-label">resolved</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% endif %}
+    </section>
+
+    <script>
+        document.querySelectorAll('.resolve-btn').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                await fetch(`/api/findings/${btn.dataset.id}/resolve`, { method: 'POST' });
+                window.location.reload();
+            });
+        });
+        const resolveAll = document.querySelector('.resolve-all-btn');
+        if (resolveAll) {
+            resolveAll.addEventListener('click', async () => {
+                await fetch(`/api/workloads/${resolveAll.dataset.id}/resolve`, { method: 'POST' });
+                window.location.href = "{{ url_for('index') }}";
+            });
+        }
+    </script>
+</body>
+</html>
